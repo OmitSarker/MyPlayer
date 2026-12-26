@@ -1,0 +1,89 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Create project files
+        run: |
+          mkdir -p app/src/main/java/com/example/myplayer
+          cp MainActivity.kt app/src/main/java/com/example/myplayer/
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "MyPlayer"
+          include(":app")
+          EOF
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.13.0" apply false
+              id("org.jetbrains.kotlin.android") version "2.2.20" apply false
+          }
+          EOF
+          echo "android.useAndroidX=true" > gradle.properties
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+          android {
+              namespace = "com.example.myplayer"
+              compileSdk = 36
+              defaultConfig {
+                  applicationId = "com.example.myplayer"
+                  minSdk = 23
+                  targetSdk = 36
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+          kotlin { jvmToolchain(17) }
+          dependencies {
+              implementation("androidx.appcompat:appcompat:1.7.1")
+              implementation("androidx.media3:media3-exoplayer:1.10.1")
+          }
+          EOF
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/ic_app.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#101828" android:pathData="M54,4a50,50 0,1 1,-0.1 0z" />
+              <path android:fillColor="#FFC857" android:pathData="M46,30 L78,24 L78,68 a10,9 0,1 1,-6 -8 L72,39 L52,43 L52,75 a10,9 0,1 1,-6 -8 Z" />
+          </vector>
+          EOF
+          cat > app/src/main/res/drawable/art.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="360dp" android:height="120dp" android:viewportWidth="360" android:viewportHeight="120">
+              <path android:fillColor="#101828" android:pathData="M0,0h360v120h-360z" />
+              <path android:fillColor="#FFC857" android:pathData="M40,70h20v30h-20z M80,45h20v55h-20z M120,20h20v80h-20z M160,55h20v45h-20z M200,30h20v70h-20z M240,60h20v40h-20z M280,40h20v60h-20z" />
+          </vector>
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+              <application android:label="$adik" android:icon="@drawable/ic_app" android:theme="@style/Theme.AppCompat.DayNight">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyPlayer-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
